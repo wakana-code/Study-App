@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>トリゴノマスター - 三角関数学習アプリ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Times+New+Roman&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================
+           CSS Variables & Reset
+           ========================================= */
+        :root {
+            --primary: #00C853;       /* メインカラー */
+            --primary-dark: #009624;
+            --secondary: #E8F5E9;     /* サブカラー */
+            --accent: #FF6D00;        /* アクセント */
+            --bg: #F5F5F5;            /* 背景 */
+            --text: #333333;          /* テキスト */
+            --white: #FFFFFF;
+            --font-main: 'Noto Sans JP', sans-serif;
+            --font-math: 'Times New Roman', serif;
+            --shadow: 0 4px 12px rgba(0,0,0,0.1);
+            --header-height: 56px;
+            --nav-height: 64px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            overflow: hidden; /* アプリライクな挙動のため */
+            height: 100vh;
+        }
+
+        /* 数式用フォント */
+        .math {
+            font-family: var(--font-math);
+            font-style: italic;
+        }
+
+        /* アプリコンテナ（PC表示時のスマホ枠） */
+        #app-container {
+            max-width: 480px;
+            height: 100%;
+            margin: 0 auto;
+            background-color: var(--white);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        /* =========================================
+           Common Components
+           ========================================= */
+        /* ヘッダー */
+        header {
+            height: var(--header-height);
+            background-color: var(--primary);
+            color: var(--white);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 16px;
+            font-weight: 700;
+            z-index: 10;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            flex-shrink: 0;
+        }
+        .header-points {
+            display: flex;
+            align-items: center;
+            background: rgba(255,255,255,0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+        .header-points span { margin-left: 4px; }
+
+        /* スクロールエリア */
+        .content-area {
+            flex: 1;
+            overflow-y: auto;
+            background-color: var(--bg);
+            padding-bottom: 20px; /* ナビゲーション上の余白 */
+            scroll-behavior: smooth;
+        }
+
+        /* カード */
+        .card {
+            background: var(--white);
+            border-radius: 16px;
+            padding: 16px;
+            margin: 16px;
+            box-shadow: var(--shadow);
+        }
+
+        /* ボタン */
+        .btn {
+            display: inline-block;
+            background-color: var(--primary);
+            color: var(--white);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 24px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+            text-align: center;
+            width: 100%;
+        }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { background-color: #ccc; cursor: not-allowed; }
+        .btn-accent { background-color: var(--accent); }
+
+        /* 下部ナビゲーション */
+        nav.bottom-nav {
+            height: var(--nav-height);
+            background: var(--white);
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        .nav-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #999;
+            font-size: 0.7rem;
+            cursor: pointer;
+            position: relative;
+        }
+        .nav-item.active {
+            color: var(--primary);
+        }
+        .nav-item.active::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 3px;
+            background-color: var(--primary);
+            border-radius: 0 0 3px 3px;
+        }
+        .nav-icon { font-size: 1.5rem; margin-bottom: 2px; }
+
+        /* セクション制御 */
+        .section { display: none; height: 100%; flex-direction: column; }
+        .section.active { display: flex; }
+
+        /* =========================================
+           Section Specific Styles
+           ========================================= */
+        
+        /* --- Home --- */
+        .welcome-card {
+            background: linear-gradient(135deg, var(--primary), #4CAF50);
+            color: white;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .progress-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin: 0 16px;
+        }
+        .progress-item {
+            background: var(--white);
+            border-radius: 16px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        /* 円形プログレス */
+        .circular-chart {
+            display: block;
+            margin: 10px auto;
+            max-width: 80%;
+            max-height: 250px;
+        }
+        .circle-bg { fill: none; stroke: #eee; stroke-width: 3.8; }
+        .circle { 
+            fill: none; 
+            stroke-width: 2.8; 
+            stroke-linecap: round; 
+            animation: progress 1s ease-out forwards;
+        }
+        .percentage { 
+            fill: #666; 
+            font-family: sans-serif; 
+            font-weight: bold; 
+            font-size: 0.5em; 
+            text-anchor: middle; 
+        }
+
+        /* --- Lectures --- */
+        .lecture-list-item {
+            background: var(--white);
+            padding: 16px;
+            margin: 8px 16px;
+            border-radius: 12px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            border-left: 4px solid transparent;
+        }
+        .lecture-list-item.completed { border-left-color: var(--primary); }
+        .lecture-status { font-size: 1.2rem; }
+        
+        .detail-view {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            z-index: 20;
+            display: none;
+            flex-direction: column;
+        }
+        .detail-view.active { display: flex; animation: slideIn 0.3s ease-out; }
+        .detail-header {
+            background: var(--white);
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #eee;
+        }
+        .back-btn { font-size: 1.5rem; margin-right: 12px; cursor: pointer; background:none; border:none; color: var(--primary); }
+        .detail-content { padding: 16px; overflow-y: auto; flex: 1; }
+        
+        /* Interactive Canvas Area */
+        .canvas-container {
+            width: 100%;
+            height: 250px;
+            background: var(--white);
+            border-radius: 12px;
+            border: 1px solid #ddd;
+            margin-bottom: 16px;
+            position: relative;
+            touch-action: none; /* Prevent scroll on canvas */
+        }
+        canvas { width: 100%; height: 100%; border-radius: 12px; }
+        .formula-box {
+            background: var(--secondary);
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            border-left: 4px solid var(--primary);
+        }
+        .mnemonic-box {
+            background: #FFF3E0;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px 0;
+            border-left: 4px solid var(--accent);
+        }
+
+        /* --- Chat --- */
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .messages-area {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            background: var(--bg);
+        }
+        .message {
+            margin-bottom: 12px;
+            max-width: 80%;
+            padding: 10px 14px;
+            border-radius: 16px;
+            font-size: 0.95rem;
+            position: relative;
+            word-wrap: break-word;
+            white-space: pre-wrap;
+        }
+        .message.bot {
+            background: var(--white);
+            border-bottom-left-radius: 4px;
+            align-self: flex-start;
+            margin-left: 40px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .message.user {
+            background: var(--primary);
+            color: white;
+            border-bottom-right-radius: 4px;
+            margin-left: auto;
+        }
+        .bot-icon {
+            position: absolute;
+            left: -40px;
+            bottom: 0;
+            width: 32px;
+            height: 32px;
+            background: #8B4513;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .input-area {
+            padding: 10px;
+            background: var(--white);
+            border-top: 1px solid #eee;
+            display: flex;
+            align-items: center;
+        }
+        .chat-input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+            margin-right: 8px;
+        }
+        .suggestion-chips {
+            display: flex;
+            overflow-x: auto;
+            padding: 8px 16px;
+            background: var(--bg);
+            gap: 8px;
+            scrollbar-width: none;
+        }
+        .chip {
+            background: var(--white);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 6px 12px;
+            border-radius: 16px;
+            font-size: 0.8rem;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        /* --- Gacha / Sapumon --- */
+        .owl-display {
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle, #D7CCC8, #8B4513);
+            border-radius: 50%;
+            margin: 20px auto;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.2);
+            transition: all 1s;
+        }
+        
+        /* CSS Owl Construction */
+        .owl-body {
+            position: relative;
+            width: 100px;
+            height: 120px;
+            background: #5D4037;
+            border-radius: 50% 50% 40% 40%;
+        }
+        .owl-eye {
+            position: absolute;
+            top: 30px;
+            width: 30px;
+            height: 30px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .owl-eye.left { left: 15px; }
+        .owl-eye.right { right: 15px; }
+        .pupil { width: 10px; height: 10px; background: black; border-radius: 50%; }
+        .beak {
+            position: absolute;
+            top: 55px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0; height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 12px solid #FF6D00;
+        }
+        .wing {
+            position: absolute;
+            top: 50px;
+            width: 25px;
+            height: 50px;
+            background: #3E2723;
+            border-radius: 50%;
+        }
+        .wing.left { left: -10px; transform: rotate(10deg); }
+        .wing.right { right: -10px; transform: rotate(-10deg); }
+
+        /* Animation Classes */
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        .animate-bounce { animation: bounce 0.5s ease infinite; }
+        .evolved-mode {
+            background: radial-gradient(circle, #FFF, #FFD700);
+            box-shadow: 0 0 30px rgba(255, 215, 0, 0.6);
+        }
+        .evolved-owl .owl-body { background: #FFFFFF; }
+        .evolved-owl .wing { background: #F0F0F0; }
+        .evolved-owl .owl-eye { background: #E0E0E0; }
+        .evolved-owl .pupil { background: #FFD700; }
+        
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes divine-glow { 0%, 100% { box-shadow: 0 0 20px rgba(255,215,0,0.5); } 50% { box-shadow: 0 0 40px rgba(255,215,0,0.8); } }
+
+        /* Overlay & Modals */
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: white;
+        }
+        .overlay.active { display: flex; }
+        
+        .egg {
+            font-size: 5rem;
+            animation: shake 0.5s infinite;
+        }
+        @keyframes shake { 0% { transform: rotate(0deg); } 25% { transform: rotate(5deg); } 75% { transform: rotate(-5deg); } }
+
+        /* Toast */
+        .toast-container {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 99;
+            width: 90%;
+            max-width: 400px;
+        }
+        .toast {
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 12px 20px;
+            border-radius: 25px;
+            text-align: center;
+            margin-top: 10px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .toast.show { opacity: 1; }
+
+        /* Loading */
+        #loading-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--primary);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            transition: opacity 0.5s;
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            animation: fall linear forwards;
+            z-index: 150;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Loading Screen -->
+    <div id="loading-screen">
+        <div style="font-size: 4rem;">🦉</div>
+        <p style="margin-top: 20px; font-weight: bold;">読み込み中...</p>
+    </div>
+
+    <div id="app-container">
+        
+        <!-- Header (Shared) -->
+        <header>
+            <div class="logo">📐 トリゴノマスター</div>
+            <div class="header-points">
+                <span>💰</span>
+                <span id="header-points-val">0</span>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <div class="content-area">
+            
+            <!-- SECTION 1: HOME -->
+            <section id="home" class="section active">
+                <div class="card welcome-card">
+                    <div style="font-size: 3rem; margin-bottom: 10px;" class="animate-float">🦉</div>
+                    <h3>今日も三角関数を<br>マスターしよう！</h3>
+                    <p style="margin-top: 10px;">現在のポイント: <span id="home-points-val">0</span> pt</p>
+                </div>
+
+                <div class="progress-grid">
+                    <div class="progress-item">
+                        <h4>完了数</h4>
+                        <div style="position: relative;">
+                            <svg viewBox="0 0 36 36" class="circular-chart">
+                                <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <path id="progress-circle" class="circle" stroke-dasharray="0, 100" stroke="#00C853" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            </svg>
+                            <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-weight: bold;">
+                                <span id="progress-text">0/8</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="progress-item">
+                        <h4>フクロウ状態</h4>
+                        <div id="home-owl-icon" style="font-size: 3rem; margin-top: 10px;">🦉</div>
+                        <p id="home-owl-status" style="font-size: 0.8rem; color: #666;">お腹すいた...</p>
+                    </div>
+                </div>
+
+                <div style="padding: 16px;">
+                    <h4 style="margin-bottom: 8px;">おすすめ講義</h4>
+                    <div style="display: flex; overflow-x: auto; gap: 10px; padding-bottom: 10px; scrollbar-width: none;">
+                        <div class="card" style="min-width: 140px; margin: 0; background: #E8F5E9; text-align: center;" onclick="app.showLecture(1)">
+                            <div style="font-size: 2rem;">📐</div>
+                            <p style="font-size: 0.9rem; font-weight: bold;">sin・cos・tan</p>
+                        </div>
+                        <div class="card" style="min-width: 140px; margin: 0; background: #FFF3E0; text-align: center;" onclick="app.showLecture(3)">
+                            <div style="font-size: 2rem;">🌸</div>
+                            <p style="font-size: 0.9rem; font-weight: bold;">加法定理</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: LECTURES -->
+            <section id="lectures" class="section">
+                <div style="padding: 16px;">
+                    <h2>講義一覧</h2>
+                    <div id="lecture-list">
+                        <!-- JS generated list -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: EXPERIENCE -->
+            <section id="experience" class="section">
+                <div style="padding: 16px;">
+                    <h2>三角関数を体験</h2>
+                    <div class="card" onclick="app.showExperience('unit-circle')">
+                        <h3>🎯 単位円シミュレーター</h3>
+                        <p style="font-size: 0.85rem; color: #666;">角度を動かして理解しよう</p>
+                    </div>
+                    <div class="card" onclick="app.showExperience('wave')">
+                        <h3>📊 波のシンセサイザー</h3>
+                        <p style="font-size: 0.85rem; color: #666;">音と波形で三角関数を感じる</p>
+                    </div>
+                    <div class="card" onclick="app.showExperience('quiz')">
+                        <h3>🎮 公式クイズチャレンジ</h3>
+                        <p style="font-size: 0.85rem; color: #666;">覚えた公式をテスト！</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: CHAT -->
+            <section id="chat" class="section">
+                <div class="chat-container">
+                    <div class="messages-area" id="chat-messages">
+                        <div class="message bot">
+                            <div class="bot-icon">🦉</div>
+                            こんにちは！<br>三角関数についてなんでも聞いてね！
+                        </div>
+                    </div>
+                    <div class="suggestion-chips">
+                        <div class="chip" onclick="chat.sendQuery('sin30')">sin30°は?</div>
+                        <div class="chip" onclick="chat.sendQuery('加法定理')">加法定理</div>
+                        <div class="chip" onclick="chat.sendQuery('単位円')">単位円とは</div>
+                        <div class="chip" onclick="chat.sendQuery('tan')">tanの意味</div>
+                    </div>
+                    <div class="input-area">
+                        <input type="text" class="chat-input" id="chat-input" placeholder="質問を入力...">
+                        <button class="btn" style="width: auto; padding: 10px 20px;" onclick="chat.sendMessage()">送信</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 5: GACHA -->
+            <section id="gacha" class="section">
+                <div class="card" style="text-align: center; margin-top: 30px;">
+                    <h3>サプモン</h3>
+                    <div class="owl-display animate-float" id="gacha-owl-container">
+                        <div class="owl-body">
+                            <div class="owl-eye left"><div class="pupil"></div></div>
+                            <div class="owl-eye right"><div class="pupil"></div></div>
+                            <div class="beak"></div>
+                            <div class="wing left"></div>
+                            <div class="wing right"></div>
+                        </div>
+                    </div>
+                    <p id="owl-message" style="margin: 16px 0; font-weight: bold; color: #555;">お腹すいた...</p>
+                    
+                    <div style="background: #f0f0f0; padding: 10px; border-radius: 8px; margin: 10px 0;">
+                        <p>現在のポイント: <span id="gacha-points">0</span> pt</p>
+                        <p>集めた餌: <span id="feed-display">0</span> <span id="evolution-target">/ 5</span></p>
+                    </div>
+
+                    <button class="btn btn-accent" onclick="gacha.pull()">
+                        🎰 ガチャを引く！ (-30pt)
+                    </button>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- Detail View Container (Lecture/Experience) -->
+        <div id="detail-view" class="detail-view">
+            <div class="detail-header">
+                <button class="back-btn" onclick="app.closeDetail()">←</button>
+                <h3 id="detail-title">タイトル</h3>
+            </div>
+            <div class="detail-content" id="detail-content">
+                <!-- Content injected here -->
+            </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <nav class="bottom-nav">
+            <div class="nav-item active" onclick="app.navTo('home')">
+                <div class="nav-icon">🏠</div>
+                <span>ホーム</span>
+            </div>
+            <div class="nav-item" onclick="app.navTo('lectures')">
+                <div class="nav-icon">📖</div>
+                <span>講義</span>
+            </div>
+            <div class="nav-item" onclick="app.navTo('experience')">
+                <div class="nav-icon">🎮</div>
+                <span>体験</span>
+            </div>
+            <div class="nav-item" onclick="app.navTo('chat')">
+                <div class="nav-icon">❓</div>
+                <span>質問</span>
+            </div>
+            <div class="nav-item" onclick="app.navTo('gacha')">
+                <div class="nav-icon">🐦</div>
+                <span>サプモン</span>
+            </div>
+        </nav>
+
+        <!-- Overlay for Gacha -->
+        <div id="gacha-overlay" class="overlay">
+            <div id="gacha-egg" class="egg" style="display:none;">🥚</div>
+            <div id="gacha-result" style="display:none; text-align: center;">
+                <div style="font-size: 4rem; margin-bottom: 20px;">🐛</div>
+                <h2 style="margin-bottom: 20px;">餌をゲット！</h2>
+                <button class="btn" onclick="gacha.closeOverlay()">閉じる</button>
+            </div>
+        </div>
+
+        <!-- Toast Container -->
+        <div class="toast-container" id="toast-container"></div>
+    </div>
+
+    <script>
+        /* =========================================
+           DATA & STATE
+           ========================================= */
+        const lecturesData = [
+            {
+                id: 1, title: "sin・cos・tanの基本",
+                content: `
+                    <p>直角三角形において、辺の長さの比を表すのが三角比です。</p>
+                    <div class="formula-box math">
+                        sinθ = 対辺 / 斜辺<br>
+                        cosθ = 隣辺 / 斜辺<br>
+                        tanθ = 対辺 / 隣辺
+                    </div>
+                    <p>下の図形を動かして、角度による値の変化を見てみましょう。</p>
+                    <div id="canvas-wrapper" class="canvas-container"></div>
+                    <div class="mnemonic-box">
+                        <strong>覚え方</strong><br>
+                        「筆箱の中にサインコサイン」（ひ・っ・し、た・な・と）<br>
+                        S, C, T の筆記体をイメージすると覚えやすいよ！
+                    </div>
+                `,
+                interactiveType: 'unitCircle'
+            },
+            {
+                id: 2, title: "三角関数のグラフ",
+                content: `
+                    <p>角度の変化に伴って、三角関数の値がどのように変化するかをグラフにしたものです。</p>
+                    <div id="canvas-wrapper" class="canvas-container"></div>
+                    <p>振幅と周波数をスライダーで変えてみましょう。</p>
+                    <div style="margin:10px 0;">
+                        <label>振幅(A): <input type="range" min="0.5" max="2" step="0.1" value="1" id="amp-slider"></label>
+                    </div>
+                    <div style="margin:10px 0;">
+                        <label>周期(B): <input type="range" min="0.5" max="3" step="0.1" value="1" id="freq-slider"></label>
+                    </div>
+                    <div class="formula-box math">y = A sin(Bx)</div>
+                `,
+                interactiveType: 'graph'
+            },
+            {
+                id: 3, title: "加法定理",
+                content: `
+                    <p>2つの角の和や差の三角関数を求める公式です。</p>
+                    <div class="formula-box math">
+                        sin(α+β) = sinαcosβ + cosαsinβ<br>
+                        cos(α+β) = cosαcosβ - sinαsinβ
+                    </div>
+                    <div class="mnemonic-box">
+                        <strong>覚え方</strong><br>
+                        sin: 「咲いたコスモス、コスモス咲いた」<br>
+                        cos: 「コスモスコスモス、咲いた咲いた」（符号注意！）
+                    </div>
+                `,
+                interactiveType: null
+            },
+            {
+                id: 4, title: "2倍角の公式",
+                content: `
+                    <p>加法定理で α=β とした場合の公式です。</p>
+                    <div class="formula-box math">
+                        sin2θ = 2sinθcosθ<br>
+                        cos2θ = cos²θ - sin²θ
+                    </div>
+                    <div class="mnemonic-box">
+                        <strong>覚え方</strong><br>
+                        sin: 「兄さん（2sin）走る（cos）」
+                    </div>
+                `,
+                interactiveType: null
+            },
+            {
+                id: 5, title: "半角の公式",
+                content: `
+                    <p>2倍角の公式を変形して作られます。次数を下げるのに便利です。</p>
+                    <div class="formula-box math">
+                        sin²(θ/2) = (1-cosθ)/2<br>
+                        cos²(θ/2) = (1+cosθ)/2
+                    </div>
+                    <div class="mnemonic-box">
+                        <strong>覚え方</strong><br>
+                        「シータ半分、1引くコス（sinの場合）」
+                    </div>
+                `,
+                interactiveType: null
+            },
+            {
+                id: 6, title: "和積・積和公式",
+                content: `<p>加法定理から導かれます。積を和に、和を積に変換します。</p>`, interactiveType: null
+            },
+            {
+                id: 7, title: "三角関数の合成",
+                content: `<p>sinとcosの和を1つのsinで表す方法です。</p><div class="formula-box math">asinθ + bcosθ = √(a²+b²)sin(θ+φ)</div>`, interactiveType: null
+            },
+            {
+                id: 8, title: "公式総まとめ",
+                content: `<p>これまで学んだ公式を振り返りましょう。</p>`, interactiveType: null
+            }
+        ];
+
+        let state = {
+            points: 0,
+            feedCount: 0,
+            isEvolved: false,
+            completedLessons: []
+        };
+
+        /* =========================================
+           CORE APP LOGIC
+           ========================================= */
+        const app = {
+            init: () => {
+                app.loadState();
+                app.renderHome();
+                app.renderLectureList();
+                
+                // 1.5秒後にローディングを消す
+                setTimeout(() => {
+                    document.getElementById('loading-screen').style.opacity = '0';
+                    setTimeout(() => {
+                        document.getElementById('loading-screen').style.display = 'none';
+                    }, 500);
+                }, 1500);
+
+                chat.init();
+            },
+
+            loadState: () => {
+                const saved = localStorage.getItem('trigoState');
+                if (saved) {
+                    state = JSON.parse(saved);
+                }
+                app.updateUI();
+            },
+
+            saveState: () => {
+                localStorage.setItem('trigoState', JSON.stringify(state));
+                app.updateUI();
+            },
+
+            updateUI: () => {
+                // Points
+                document.getElementById('header-points-val').innerText = state.points;
+                document.getElementById('home-points-val').innerText = state.points;
+                document.getElementById('gacha-points').innerText = state.points;
+                document.getElementById('feed-display').innerText = state.feedCount;
+
+                // Progress
+                document.getElementById('progress-text').innerText = `${state.completedLessons.length}/${lecturesData.length}`;
+                const pct = (state.completedLessons.length / lecturesData.length) * 100;
+                document.getElementById('progress-circle').setAttribute('stroke-dasharray', `${pct}, 100`);
+
+                // Owl Status
+                if (state.isEvolved) {
+                    document.getElementById('home-owl-status').innerText = "進化した！";
+                    document.getElementById('home-owl-icon').innerText = "🕊️";
+                    gacha.setEvolvedStyle();
+                    document.getElementById('evolution-target').innerText = "(進化済)";
+                } else {
+                    document.getElementById('home-owl-status').innerText = state.feedCount > 0 ? "少し食べた" : "お腹すいた...";
+                    document.getElementById('home-owl-icon').innerText = "🦉";
+                }
+
+                // Lecture List Checks
+                document.querySelectorAll('.lecture-list-item').forEach(el => {
+                    const id = parseInt(el.dataset.id);
+                    if (state.completedLessons.includes(id)) {
+                        el.classList.add('completed');
+                        el.querySelector('.lecture-status').innerText = '✓';
+                        el.querySelector('.lecture-status').style.color = 'var(--primary)';
+                    }
+                });
+            },
+
+            navTo: (sectionId) => {
+                document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+                document.getElementById(sectionId).classList.add('active');
+                
+                document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+                const navIndex = ['home', 'lectures', 'experience', 'chat', 'gacha'].indexOf(sectionId);
+                document.querySelectorAll('.nav-item')[navIndex].classList.add('active');
+
+                if (sectionId === 'gacha') {
+                    document.getElementById('owl-message').innerText = gacha.getOwlMessage();
+                }
+            },
+
+            renderHome: () => {
+                // Initial Home rendering done in HTML
+            },
+
+            renderLectureList: () => {
+                const list = document.getElementById('lecture-list');
+                list.innerHTML = '';
+                lecturesData.forEach(lec => {
+                    const isDone = state.completedLessons.includes(lec.id);
+                    const el = document.createElement('div');
+                    el.className = `lecture-list-item ${isDone ? 'completed' : ''}`;
+                    el.dataset.id = lec.id;
+                    el.onclick = () => app.showLecture(lec.id);
+                    el.innerHTML = `
+                        <div>
+                            <span style="font-weight:bold; margin-right:8px;">${lec.id}.</span>
+                            ${lec.title}
+                        </div>
+                        <div class="lecture-status" style="color:${isDone ? 'var(--primary)' : '#ccc'}">
+                            ${isDone ? '✓' : '○'}
+                        </div>
+                    `;
+                    list.appendChild(el);
+                });
+            },
+
+            showLecture: (id) => {
+                const lecture = lecturesData.find(l => l.id === id);
+                if (!lecture) return;
+
+                const detailContent = document.getElementById('detail-content');
+                document.getElementById('detail-title').innerText = lecture.title;
+                
+                let html = lecture.content;
+                // Add completion button placeholder
+                html += `
+                    <div style="height: 50px;"></div>
+                    <div id="completion-area" style="text-align:center; padding: 20px; opacity: 0.5; pointer-events: none; transition: opacity 0.3s;">
+                        <button id="complete-btn" class="btn">🎉 覚えた！ (+30pt)</button>
+                    </div>
+                    <div style="height: 50px;"></div>
+                `;
+                
+                detailContent.innerHTML = html;
+                document.getElementById('detail-view').classList.add('active');
+
+                // Canvas Init
+                if (lecture.interactiveType) {
+                    setTimeout(() => {
+                        const wrapper = document.getElementById('canvas-wrapper');
+                        if(wrapper) canvasApp.init(wrapper, lecture.interactiveType);
+                    }, 100);
+                }
+
+                // Scroll Detection
+                const btnArea = document.getElementById('completion-area');
+                const btn = document.getElementById('complete-btn');
+                
+                // If already completed, disable
+                if (state.completedLessons.includes(id)) {
+                    btnArea.style.opacity = '1';
+                    btn.innerText = "完了済み";
+                    btn.disabled = true;
+                    btnArea.style.pointerEvents = 'none';
+                } else {
+                    const handleScroll = () => {
+                        const scrollPercentage = (detailContent.scrollTop + detailContent.clientHeight) / detailContent.scrollHeight * 100;
+                        if (scrollPercentage >= 90) {
+                            btnArea.style.opacity = '1';
+                            btnArea.style.pointerEvents = 'auto';
+                        }
+                    };
+                    detailContent.onscroll = handleScroll;
+                    
+                    btn.onclick = () => {
+                        if (!state.completedLessons.includes(id)) {
+                            state.points += 30;
+                            state.completedLessons.push(id);
+                            app.saveState();
+                            utils.showToast("講義完了！ +30pt");
+                            utils.confetti();
+                            btn.innerText = "完了済み";
+                            btn.disabled = true;
+                        }
+                    };
+                }
+            },
+
+            closeDetail: () => {
+                document.getElementById('detail-view').classList.remove('active');
+                canvasApp.stop(); // Stop animation loop
+            },
+
+            showExperience: (type) => {
+                const detailContent = document.getElementById('detail-content');
+                document.getElementById('detail-title').innerText = type === 'quiz' ? '公式クイズ' : '体験シミュレーター';
+                document.getElementById('detail-view').classList.add('active');
+
+                if (type === 'unit-circle') {
+                    detailContent.innerHTML = `
+                        <div style="padding:16px; text-align:center;">
+                            <p>点をドラッグして回してみよう！</p>
+                            <div id="sim-canvas-wrapper" class="canvas-container" style="height:300px;"></div>
+                            <div style="text-align:left; background:#eee; padding:10px; border-radius:8px; margin-top:10px;">
+                                <div class="math">θ = <span id="val-deg">0</span>° (<span id="val-rad">0</span> rad)</div>
+                                <div class="math" style="color:blue;">sinθ = <span id="val-sin">0</span></div>
+                                <div class="math" style="color:red;">cosθ = <span id="val-cos">1</span></div>
+                                <div class="math" style="color:green;">tanθ = <span id="val-tan">0</span></div>
+                            </div>
+                        </div>`;
+                    setTimeout(() => canvasApp.init(document.getElementById('sim-canvas-wrapper'), 'unitCircleSim'), 100);
+                } else if (type === 'wave') {
+                    detailContent.innerHTML = `
+                        <div style="padding:16px;">
+                            <div id="sim-canvas-wrapper" class="canvas-container"></div>
+                            <label>振幅 (A): <input type="range" id="wave-amp" min="10" max="100" value="50"></label><br>
+                            <label>周波数 (B): <input type="range" id="wave-freq" min="0.01" max="0.2" step="0.01" value="0.05"></label>
+                        </div>`;
+                    setTimeout(() => canvasApp.init(document.getElementById('sim-canvas-wrapper'), 'waveSim'), 100);
+                } else if (type === 'quiz') {
+                    quiz.start();
+                }
+            }
+        };
+
+        /* =========================================
+           CANVAS & INTERACTIVITY
+           ========================================= */
+        const canvasApp = {
+            ctx: null,
+            width: 0,
+            height: 0,
+            animationId: null,
+            type: null,
+            params: {}, // store angles etc
+
+            init: (container, type) => {
+                container.innerHTML = '';
+                const canvas = document.createElement('canvas');
+                canvasApp.width = container.clientWidth;
+                canvasApp.height = container.clientHeight;
+                canvas.width = canvasApp.width;
+                canvas.height = canvasApp.height;
+                container.appendChild(canvas);
+                
+                canvasApp.ctx = canvas.getContext('2d');
+                canvasApp.type = type;
+
+                // Reset params
+                canvasApp.params = { angle: 45 * Math.PI / 180, dragging: false };
+
+                // Event Listeners for interaction
+                if (type === 'unitCircle' || type === 'unitCircleSim') {
+                    const moveHandler = (e) => {
+                        if (!canvasApp.params.dragging) return;
+                        e.preventDefault(); // Prevent scroll
+                        const rect = canvas.getBoundingClientRect();
+                        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                        const x = clientX - rect.left - canvasApp.width / 2;
+                        const y = clientY - rect.top - canvasApp.height / 2;
+                        canvasApp.params.angle = Math.atan2(-y, x); // y is inverted in canvas
+                        if (canvasApp.params.angle < 0) canvasApp.params.angle += 2 * Math.PI;
+                    };
+                    
+                    canvas.addEventListener('mousedown', () => canvasApp.params.dragging = true);
+                    window.addEventListener('mouseup', () => canvasApp.params.dragging = false);
+                    canvas.addEventListener('mousemove', moveHandler);
+
+                    canvas.addEventListener('touchstart', () => canvasApp.params.dragging = true);
+                    window.addEventListener('touchend', () => canvasApp.params.dragging = false);
+                    canvas.addEventListener('touchmove', moveHandler);
+                }
+
+                canvasApp.loop();
+            },
+
+            stop: () => {
+                if (canvasApp.animationId) cancelAnimationFrame(canvasApp.animationId);
+            },
+
+            loop: () => {
+                const ctx = canvasApp.ctx;
+                const w = canvasApp.width;
+                const h = canvasApp.height;
+                ctx.clearRect(0, 0, w, h);
+
+                if (canvasApp.type === 'unitCircle' || canvasApp.type === 'unitCircleSim') {
+                    const cx = w / 2;
+                    const cy = h / 2;
+                    const r = Math.min(w, h) / 2 - 20;
+                    const ang = canvasApp.params.angle;
+
+                    // Axes
+                    ctx.beginPath(); ctx.strokeStyle = '#ddd';
+                    ctx.moveTo(0, cy); ctx.lineTo(w, cy);
+                    ctx.moveTo(cx, 0); ctx.lineTo(cx, h);
+                    ctx.stroke();
+
+                    // Circle
+                    ctx.beginPath(); ctx.strokeStyle = '#333';
+                    ctx.arc(cx, cy, r, 0, 2 * Math.PI);
+                    ctx.stroke();
+
+                    // Line to point
+                    const px = cx + r * Math.cos(ang);
+                    const py = cy - r * Math.sin(ang);
+                    
+                    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.strokeStyle = '#333'; ctx.stroke();
+
+                    // Sin line (Vertical)
+                    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, cy); 
+                    ctx.strokeStyle = 'blue'; ctx.lineWidth = 2; ctx.stroke();
+
+                    // Cos line (Horizontal)
+                    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, cy);
+                    ctx.strokeStyle = 'red'; ctx.lineWidth = 2; ctx.stroke();
+
+                    // Point
+                    ctx.beginPath(); ctx.fillStyle = varColor('primary');
+                    ctx.arc(px, py, 8, 0, 2 * Math.PI);
+                    ctx.fill();
+
+                    // Update UI text for Sim
+                    if (canvasApp.type === 'unitCircleSim') {
+                        const deg = Math.round(ang * 180 / Math.PI);
+                        document.getElementById('val-deg').innerText = deg;
+                        document.getElementById('val-rad').innerText = (ang).toFixed(2);
+                        document.getElementById('val-sin').innerText = Math.sin(ang).toFixed(2);
+                        document.getElementById('val-cos').innerText = Math.cos(ang).toFixed(2);
+                        document.getElementById('val-tan').innerText = Math.tan(ang).toFixed(2);
+                    }
+
+                } else if (canvasApp.type === 'graph' || canvasApp.type === 'waveSim') {
+                    // Get slider values if available
+                    let amp = 1, freq = 1;
+                    if (document.getElementById('amp-slider')) amp = parseFloat(document.getElementById('amp-slider').value);
+                    if (document.getElementById('freq-slider')) freq = parseFloat(document.getElementById('freq-slider').value);
+                    if (document.getElementById('wave-amp')) amp = parseFloat(document.getElementById('wave-amp').value);
+                    if (document.getElementById('wave-freq')) freq = parseFloat(document.getElementById('wave-freq').value);
+
+                    const cy = h / 2;
+                    ctx.beginPath(); ctx.strokeStyle = '#ddd'; ctx.moveTo(0, cy); ctx.lineTo(w, cy); ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.strokeStyle = varColor('primary');
+                    ctx.lineWidth = 2;
+                    
+                    let scaleY = (canvasApp.type === 'waveSim') ? 1 : 50;
+                    
+                    for (let x = 0; x < w; x++) {
+                        const y = cy - (amp * scaleY) * Math.sin((x * freq * (canvasApp.type === 'waveSim' ? 1 : 0.05)) + (Date.now()/1000 * (canvasApp.type === 'waveSim' ? 5 : 0)));
+                        if (x === 0) ctx.moveTo(x, y);
+                        else ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+
+                canvasApp.animationId = requestAnimationFrame(canvasApp.loop);
+            }
+        };
+
+        function varColor(name) {
+            return getComputedStyle(document.documentElement).getPropertyValue('--' + name).trim();
+        }
+
+        /* =========================================
+           QUIZ LOGIC
+           ========================================= */
+        const quiz = {
+            questions: [
+                { q: "sin30° の値は？", options: ["1/2", "√3/2", "1/√2", "1"], ans: 0 },
+                { q: "tanθ = ?", options: ["cos/sin", "sin/cos", "1/cos", "1/sin"], ans: 1 },
+                { q: "sin²θ + cos²θ = ?", options: ["0", "2", "1", "-1"], ans: 2 },
+                { q: "sin2θ = ?", options: ["2sinθ", "sinθcosθ", "2sinθcosθ", "cos2θ"], ans: 2 }
+            ],
+            currentQ: 0,
+            streak: 0,
+
+            start: () => {
+                quiz.currentQ = 0;
+                quiz.streak = 0;
+                quiz.renderQuestion();
+            },
+
+            renderQuestion: () => {
+                const q = quiz.questions[Math.floor(Math.random() * quiz.questions.length)];
+                quiz.currentData = q;
+                const container = document.getElementById('detail-content');
+                
+                let html = `
+                    <div style="padding: 20px; text-align: center;">
+                        <h4 style="margin-bottom:20px;">第 ${quiz.streak + 1} 問 (連続正解: ${quiz.streak})</h4>
+                        <div class="card" style="font-size: 1.2rem; padding: 30px;">${q.q}</div>
+                        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                `;
+                q.options.forEach((opt, idx) => {
+                    html += `<button class="btn" style="background:white; color:var(--text); border:1px solid #ddd;" onclick="quiz.check(${idx})">${opt}</button>`;
+                });
+                html += `</div></div>`;
+                container.innerHTML = html;
+            },
+
+            check: (idx) => {
+                if (idx === quiz.currentData.ans) {
+                    quiz.streak++;
+                    state.points += 10;
+                    if (quiz.streak % 10 === 0) state.points += 50; // Bonus
+                    app.saveState();
+                    utils.showToast("正解！ +10pt");
+                    quiz.renderQuestion();
+                } else {
+                    utils.showToast("残念！不正解...");
+                    quiz.streak = 0;
+                    quiz.renderQuestion();
+                }
+            }
+        };
+
+        /* =========================================
+           CHATBOT LOGIC
+           ========================================= */
+        const chat = {
+            responses: {
+                "sin30": { keywords: ["sin30", "サイン30"], response: "sin30° = 1/2 だよ！\n覚え方は「サインさん、半分こ」🍰" },
+                "加法定理": { keywords: ["加法", "足し算"], response: "sin(α+β) = sinαcosβ + cosαsinβ\n「咲いたコスモス コスモス咲いた」🌸" },
+                "単位円": { keywords: ["単位円"], response: "半径1の円のこと！\nx=cosθ, y=sinθ で表せるよ🔵" },
+                "tan": { keywords: ["tan", "タンジェント"], response: "tanθ = sinθ/cosθ \n傾きを表しているよ📐" },
+                "default": { response: "うーん、まだ勉強中...🦉💦\n「sin30°」や「加法定理」について聞いてみて！" }
+            },
+
+            init: () => {
+                document.getElementById('chat-input').addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') chat.sendMessage();
+                });
+            },
+
+            sendMessage: () => {
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (!text) return;
+                
+                chat.addMessage(text, 'user');
+                input.value = '';
+
+                setTimeout(() => {
+                    const res = chat.findResponse(text);
+                    chat.addMessage(res, 'bot');
+                }, 600);
+            },
+
+            sendQuery: (text) => {
+                chat.addMessage(text, 'user');
+                setTimeout(() => {
+                    const res = chat.findResponse(text);
+                    chat.addMessage(res, 'bot');
+                }, 600);
+            },
+
+            addMessage: (text, type) => {
+                const container = document.getElementById('chat-messages');
+                const div = document.createElement('div');
+                div.className = `message ${type}`;
+                if (type === 'bot') {
+                    div.innerHTML = `<div class="bot-icon">🦉</div>${text.replace(/\n/g, '<br>')}`;
+                } else {
+                    div.innerText = text;
+                }
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+            },
+
+            findResponse: (input) => {
+                const norm = input.toLowerCase().replace(/\s/g, '');
+                for (const key in chat.responses) {
+                    if (key === 'default') continue;
+                    if (chat.responses[key].keywords.some(k => norm.includes(k))) {
+                        return chat.responses[key].response;
+                    }
+                }
+                return chat.responses.default.response;
+            }
+        };
+
+        /* =========================================
+           GACHA LOGIC
+           ========================================= */
+        const gacha = {
+            owlMessages: {
+                normal: { hungry: ["お腹すいた...", "餌が欲しいな..."], fed: ["おいしい！", "ありがとう！"], full: ["お腹いっぱい！"] },
+                evolved: { default: ["叡智の力を感じる...", "三角関数の真理が見える..."] }
+            },
+
+            pull: () => {
+                if (state.points < 30) {
+                    utils.showToast("ポイントが足りないよ...");
+                    return;
+                }
+                state.points -= 30;
+                
+                // Overlay Animation
+                const overlay = document.getElementById('gacha-overlay');
+                const egg = document.getElementById('gacha-egg');
+                const result = document.getElementById('gacha-result');
+                
+                overlay.classList.add('active');
+                egg.style.display = 'block';
+                result.style.display = 'none';
+
+                // Probability
+                const rand = Math.random();
+                let gain = 1;
+                if (rand < 0.05) gain = 3;
+                else if (rand < 0.25) gain = 2;
+
+                setTimeout(() => {
+                    egg.style.display = 'none';
+                    result.style.display = 'block';
+                    state.feedCount += gain;
+                    utils.confetti();
+                    
+                    // Update Text
+                    result.querySelector('h2').innerText = `餌を${gain}個ゲット！`;
+                    app.saveState();
+                }, 1000);
+            },
+
+            closeOverlay: () => {
+                document.getElementById('gacha-overlay').classList.remove('active');
+                gacha.checkEvolution();
+            },
+
+            checkEvolution: () => {
+                if (state.feedCount >= 5 && !state.isEvolved) {
+                    setTimeout(() => {
+                        utils.showToast("何かが起こりそう...！");
+                        const owl = document.getElementById('gacha-owl-container');
+                        owl.style.transition = "transform 1s, filter 1s";
+                        owl.style.transform = "scale(1.2) rotate(360deg)";
+                        owl.style.filter = "brightness(200%)";
+                        
+                        setTimeout(() => {
+                            state.isEvolved = true;
+                            gacha.setEvolvedStyle();
+                            utils.showToast("フクロウが進化した！");
+                            app.saveState();
+                            
+                            owl.style.transform = "scale(1)";
+                            owl.style.filter = "none";
+                            document.getElementById('owl-message').innerText = gacha.getOwlMessage();
+                        }, 1000);
+                    }, 500);
+                }
+            },
+
+            setEvolvedStyle: () => {
+                const owl = document.getElementById('gacha-owl-container');
+                owl.classList.add('evolved-owl', 'evolved-mode');
+            },
+
+            getOwlMessage: () => {
+                if (state.isEvolved) return gacha.owlMessages.evolved.default[0];
+                if (state.feedCount === 0) return gacha.owlMessages.normal.hungry[Math.floor(Math.random()*2)];
+                return gacha.owlMessages.normal.fed[0];
+            }
+        };
+
+        /* =========================================
+           UTILITIES
+           ========================================= */
+        const utils = {
+            showToast: (msg) => {
+                const container = document.getElementById('toast-container');
+                const el = document.createElement('div');
+                el.className = 'toast show';
+                el.innerText = msg;
+                container.appendChild(el);
+                setTimeout(() => {
+                    el.classList.remove('show');
+                    setTimeout(() => el.remove(), 300);
+                }, 3000);
+            },
+
+            confetti: () => {
+                const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7'];
+                for (let i = 0; i < 30; i++) {
+                    const c = document.createElement('div');
+                    c.className = 'confetti';
+                    c.style.left = Math.random() * 100 + '%';
+                    c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    c.style.animationDuration = (Math.random() * 2 + 1) + 's';
+                    document.body.appendChild(c);
+                    setTimeout(() => c.remove(), 3000);
+                }
+            }
+        };
+
+        // Initialize App
+        window.onload = app.init;
+
+    </script>
+</body>
+</html>
